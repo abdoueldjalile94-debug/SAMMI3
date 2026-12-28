@@ -12,6 +12,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - run: pipx install uv
       - run: bash spike/tajweed/setup.sh
       - run: flutter build apk --release --flavor lite --split-per-abi --target-platform android-arm64
         working-directory: app
