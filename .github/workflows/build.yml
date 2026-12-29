@@ -12,6 +12,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - run: git clone --depth 1 https://github.com/neon-x-hub/mushaf-shathili.git source/mushaf-shathili
+      - run: git clone --depth 1 https://github.com/neon-x-hub/mushaf-shathili-ayah-masks.git source/ayah-masks
+      - run: curl -L -o source/surah_ayah_mapping.json.gz https://github.com/neon-x-hub/mushaf-shathili-ayah-masks/releases/download/v2.0.0/surah_ayah_mapping.json.gz
+      - run: python3 tools/build_data.py
       - run: pipx install uv
       - run: bash spike/tajweed/setup.sh
       - run: flutter build apk --release --flavor lite --split-per-abi --target-platform android-arm64
