@@ -26,7 +26,7 @@ class S {
 
   String _t(String en, String arabic) => ar ? arabic : en;
 
-  String get appName => _t('Hifz', 'حفظ');
+  String get appName => _t('Samaa', 'سمع');
   String get tagline => _t(
     'Memorize the Quran on the pages you know',
     'احفظ القرآن على صفحات المصحف التي تعرفها',

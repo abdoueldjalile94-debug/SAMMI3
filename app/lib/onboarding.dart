@@ -13,8 +13,8 @@ import 'layout.dart';
 import 'listen/edition.dart';
 import 'memorize.dart';
 
-const _bg = Color(0xFF173F2F);
-const _gold = Color(0xFFC9A04E);
+const _bg = Color(0xFF0F3D2E);
+const _gold = Color(0xFFD4AF37);
 
 /// Demo pages (0-based): Al-Baqarah opening, and Ayat al-Dayn (2:282) which
 /// fills a whole page.

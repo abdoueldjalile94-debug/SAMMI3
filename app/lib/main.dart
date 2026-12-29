@@ -48,7 +48,7 @@ class App extends StatelessWidget {
         supportedLocales: [for (final l in supportedLanguages) Locale(l)],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: ThemeData(
-          colorSchemeSeed: const Color(0xFF2E6B4F),
+          colorSchemeSeed: const Color(0xFF0F5A41),
           scaffoldBackgroundColor: const Color(0xFFFAF7F0),
           useMaterial3: true,
         ),
@@ -73,10 +73,13 @@ class _LoadingScreenState extends State<LoadingScreen> {
   }
 
   Future<void> _load() async {
+    // the dedication stays on screen for a moment
+    final splash = Future<void>.delayed(const Duration(seconds: 3));
     final results = await Future.wait([
       Mushaf.load(),
       SharedPreferences.getInstance(),
     ]);
+    await splash;
     if (!mounted) return;
     final mushaf = results[0] as Mushaf;
     final prefs = results[1] as SharedPreferences;
@@ -105,7 +108,30 @@ class _LoadingScreenState extends State<LoadingScreen> {
 
   @override
   Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
+      Scaffold(
+        backgroundColor: const Color(0xFF0F3D2E),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(36),
+                child: Image.asset('assets/logo.png', width: 180, height: 180),
+              ),
+              const SizedBox(height: 40),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  'هذا العمل صدقة جارية على الوالدة',
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(color: Color(0xFFD4AF37), fontSize: 22),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 class ReaderScreen extends StatefulWidget {
