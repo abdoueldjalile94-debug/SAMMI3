@@ -12,6 +12,14 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -di > app/android/app/samaa.jks
+          printf 'storeFile=samaa.jks\nstorePassword=%s\nkeyAlias=samaa\nkeyPassword=%s\n' "$KEY_PASSWORD" "$KEY_PASSWORD" > app/android/key.properties
+          keytool -list -keystore app/android/app/samaa.jks -storepass "$KEY_PASSWORD"
       - run: git clone --depth 1 https://github.com/neon-x-hub/mushaf-shathili.git source/mushaf-shathili
       - run: git clone --depth 1 https://github.com/neon-x-hub/mushaf-shathili-ayah-masks.git source/ayah-masks
       - run: curl -L -o source/surah_ayah_mapping.json.gz https://github.com/neon-x-hub/mushaf-shathili-ayah-masks/releases/download/v2.0.0/surah_ayah_mapping.json.gz
