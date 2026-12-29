@@ -188,7 +188,7 @@ class SettingsScreen extends StatelessWidget {
           const ListTile(
             leading: Icon(Icons.favorite),
             title: Text(
-              'هذا العمل صدقة جارية على الوالدة\nمبني على تطبيق «حفظ» للمطور Abdelaziz-LAISSAOUI، جزاه الله خيرًا',
+              'هذا العمل صدقة جارية على الوالدة\nإعداد: Abdoueldjalile Allak',
               textDirection: TextDirection.rtl,
             ),
           ),
