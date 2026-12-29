@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../layout.dart';
 import '../memorize.dart';
+import 'beep.dart';
 import 'follow.dart';
 import 'lines.dart';
 import 'mel.dart' show sampleRate;
@@ -136,7 +137,10 @@ class ReciteSession extends ChangeNotifier {
 
   // ---- control ----
 
+  final _cued = <String>{};
+
   Future<void> start(PageLayout page) async {
+    _cued.clear();
     if (active) return;
     _setState(ReciteState.preparing);
     try {
@@ -147,6 +151,9 @@ class ReciteSession extends ChangeNotifier {
     }
     if (state != ReciteState.preparing) return; // stopped meanwhile
     _setPage(page);
+    // before the microphone opens, so it isn't heard
+    await startCue();
+    if (state != ReciteState.preparing) return;
     if (!await recorder.start()) return _fail(ReciteError.permission);
     if (state != ReciteState.preparing) {
       await recorder.stop();
@@ -364,12 +371,18 @@ class ReciteSession extends ChangeNotifier {
       recorder.samples.clear();
       _generation++;
       _setState(ReciteState.mistake);
+      mistakeCue();
       return;
     }
 
+    var fresh = false;
     for (final m in mistakes) {
-      _markMistake(expected[m]);
+      final w = expected[m];
+      _markMistake(w);
+      // one cue per word, however many times it is checked
+      if (_cued.add('${_page!.index}:${w.ayahIndex}:${w.word}')) fresh = true;
     }
+    if (fresh) mistakeCue();
     if (mistakes.isNotEmpty) mistake = _mistakeAt(expected, mistakes.last, r);
     _revealUpTo(expected, r.settled);
 
