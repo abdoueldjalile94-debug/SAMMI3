@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'layout.dart';
+import 'night.dart';
 
 const _done = 'khatmaDone'; // pages finished in this khatma
 const _count = 'khatmaCount'; // khatmas finished
@@ -190,7 +191,7 @@ class _KhatmaReaderState extends State<_KhatmaReader> {
   Widget build(BuildContext context) {
     final total = widget.mushaf.pages.length;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF121212) : Colors.white,
       body: SafeArea(
         child: Column(
           children: [
@@ -201,13 +202,13 @@ class _KhatmaReaderState extends State<_KhatmaReader> {
                 itemCount: total,
                 onPageChanged: (p) => setState(() => _page = p),
                 itemBuilder: (context, i) => Center(
-                  child: AspectRatio(
+                  child: NightDim(child: AspectRatio(
                     aspectRatio: widget.mushaf.aspect,
                     child: Image.asset(
                       'assets/pages/${widget.mushaf.pages[i].image}',
                       fit: BoxFit.fill,
                     ),
-                  ),
+                  )),
                 ),
               ),
             ),

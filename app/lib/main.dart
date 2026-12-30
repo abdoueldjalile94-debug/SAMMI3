@@ -10,6 +10,7 @@ import 'listen/listen_bar.dart';
 import 'listen/player.dart';
 import 'memorize.dart';
 import 'mistakes.dart';
+import 'night.dart';
 import 'onboarding.dart';
 import 'random_test.dart';
 import 'recite/recite_bar.dart';
@@ -19,6 +20,7 @@ import 'settings.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+  await loadNightMode();
   appLanguage.value = prefs.getString('lang') ?? 'ar';
   appLanguage.addListener(() => prefs.setString('lang', appLanguage.value));
   stopOnMistake.value = prefs.getBool('stopOnMistake') ?? true;
@@ -42,12 +44,12 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder(
-      valueListenable: appLanguage,
-      builder: (context, lang, _) => MaterialApp(
+    return ListenableBuilder(
+      listenable: Listenable.merge([appLanguage, nightMode]),
+      builder: (context, _) => MaterialApp(
         onGenerateTitle: (context) => S.of(context).appName,
         debugShowCheckedModeBanner: false,
-        locale: Locale(lang),
+        locale: Locale(appLanguage.value),
         supportedLocales: [for (final l in supportedLanguages) Locale(l)],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: ThemeData(
@@ -55,6 +57,12 @@ class App extends StatelessWidget {
           scaffoldBackgroundColor: const Color(0xFFFAF7F0),
           useMaterial3: true,
         ),
+        darkTheme: ThemeData(
+          colorSchemeSeed: const Color(0xFF0F5A41),
+          brightness: Brightness.dark,
+          useMaterial3: true,
+        ),
+        themeMode: nightMode.value ? ThemeMode.dark : ThemeMode.light,
         home: const LoadingScreen(),
       ),
     );
@@ -386,7 +394,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF121212) : Colors.white,
         body: Column(
           children: [
             SizedBox(height: top),
@@ -399,7 +407,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       reverse: true, // right-to-left like a printed mushaf
                       itemCount: _mushaf.pages.length,
                       onPageChanged: _onPageChanged,
-                      itemBuilder: (context, i) => MushafPageView(
+                      itemBuilder: (context, i) => NightDim(child: MushafPageView(
                         mushaf: _mushaf,
                         page: _mushaf.pages[i],
                         controller: _memo,
@@ -410,7 +418,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                         // while listening a tap shows or hides the
                         // player; the recitation goes on either way
                         onTapInstead: _toggleListenBar,
-                      ),
+                      )),
                     ),
                   ),
                   // above the dock: a mistake to correct, or the player
@@ -446,7 +454,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// while reciting. Same height in every state, so the page never jumps.
   Widget _dock(S t) {
     return Material(
-      color: Colors.white,
+      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF121212) : Colors.white,
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -542,6 +550,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    ValueListenableBuilder(
+                      valueListenable: nightMode,
+                      builder: (context, on, _) => SwitchListTile(
+                        secondary: const Icon(Icons.dark_mode),
+                        title: const Text('الوضع الليلي'),
+                        value: on,
+                        onChanged: (v) => nightMode.value = v,
+                      ),
+                    ),
                     ListTile(
                       leading: const Icon(Icons.history_edu),
                       title: const Text('سجل الأخطاء'),
