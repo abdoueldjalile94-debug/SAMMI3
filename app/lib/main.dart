@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'i18n.dart';
+import 'khatma.dart';
 import 'layout.dart';
 import 'listen/edition.dart';
 import 'listen/listen_bar.dart';
@@ -326,6 +327,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
+  void _openKhatma() {
+    _recitation.stop();
+    _player.stop();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => KhatmaScreen(mushaf: _mushaf, prefs: widget.prefs),
+      ),
+    );
+  }
+
   Future<void> _openIndex() async {
     final p = await Navigator.of(context).push<int>(
       MaterialPageRoute(
@@ -462,6 +473,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
           ),
         _listenButton(t),
         if (_memo.hiding) _micButton(t, tonal: true),
+        IconButton(
+          tooltip: 'الختمة',
+          icon: const Icon(Icons.auto_stories),
+          onPressed: _openKhatma,
+        ),
         IconButton(
           tooltip: t.more,
           icon: const Icon(Icons.more_vert),
