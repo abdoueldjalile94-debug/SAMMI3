@@ -26,7 +26,7 @@ jobs:
       - run: python3 tools/build_data.py
       - run: pipx install uv
       - run: bash spike/tajweed/setup.sh
-      - run: flutter build apk --release --flavor lite --split-per-abi --target-platform android-arm64
+      - run: flutter build apk --release --flavor lite --split-per-abi --target-platform android-arm,android-arm64
         working-directory: app
       - uses: actions/upload-artifact@v4
         with:
