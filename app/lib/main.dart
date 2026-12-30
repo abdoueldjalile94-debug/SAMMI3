@@ -9,7 +9,9 @@ import 'listen/edition.dart';
 import 'listen/listen_bar.dart';
 import 'listen/player.dart';
 import 'memorize.dart';
+import 'mistakes.dart';
 import 'onboarding.dart';
+import 'random_test.dart';
 import 'recite/recite_bar.dart';
 import 'recite/session.dart';
 import 'settings.dart';
@@ -337,6 +339,35 @@ class _ReaderScreenState extends State<ReaderScreen> {
     );
   }
 
+  Future<void> _openMistakes() async {
+    _recitation.stop();
+    _player.stop();
+    final p = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => MistakesScreen(mushaf: _mushaf, prefs: widget.prefs),
+      ),
+    );
+    if (p != null) _goTo(p);
+  }
+
+  Future<void> _openTest() async {
+    _recitation.stop();
+    _player.stop();
+    final pick = await Navigator.of(context).push<(int, int)>(
+      MaterialPageRoute(builder: (_) => RandomTestScreen(mushaf: _mushaf)),
+    );
+    if (pick == null) return;
+    final (p, i) = pick;
+    final page = _mushaf.pages[p];
+    _setHiding(true);
+    _goTo(p);
+    // open everything up to the chosen ayah; reciting starts after it
+    _memo.hideAll(page);
+    _memo.reveal(page, [
+      for (final a in page.ayahs.take(i + 1)) ...a.chunkIds,
+    ]);
+  }
+
   Future<void> _openIndex() async {
     final p = await Navigator.of(context).push<int>(
       MaterialPageRoute(
@@ -511,6 +542,22 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    ListTile(
+                      leading: const Icon(Icons.history_edu),
+                      title: const Text('سجل الأخطاء'),
+                      onTap: () {
+                        close();
+                        _openMistakes();
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.shuffle),
+                      title: const Text('اختبار عشوائي'),
+                      onTap: () {
+                        close();
+                        _openTest();
+                      },
+                    ),
                     SegmentedButton<bool>(
                       showSelectedIcon: false,
                       segments: [

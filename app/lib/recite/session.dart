@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../layout.dart';
 import '../memorize.dart';
+import '../mistakes.dart';
 import 'beep.dart';
 import 'follow.dart';
 import 'lines.dart';
@@ -138,9 +139,11 @@ class ReciteSession extends ChangeNotifier {
   // ---- control ----
 
   final _cued = <String>{};
+  final _logged = <String>{}; // counted once per recitation
 
   Future<void> start(PageLayout page) async {
     _cued.clear();
+    _logged.clear();
     if (active) return;
     _setState(ReciteState.preparing);
     try {
@@ -458,6 +461,9 @@ class ReciteSession extends ChangeNotifier {
     final page = _page!;
     final k = chunkOfWord(_neededFor(w.ayahIndex), w.word);
     final id = page.ayahs[w.ayahIndex].chunkIds[k];
+    if (_logged.add('${page.index}:${w.ayahIndex}:${w.word}')) {
+      logMistake(page.ayahs[w.ayahIndex], w.word, w.text, page.index);
+    }
     _selfReveal(() => memo.reveal(page, [id], mistake: true));
   }
 
