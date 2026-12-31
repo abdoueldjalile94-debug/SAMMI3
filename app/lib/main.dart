@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'home.dart';
 import 'i18n.dart';
 import 'khatma.dart';
 import 'layout.dart';
@@ -97,7 +98,7 @@ class _LoadingScreenState extends State<LoadingScreen> {
     final nav = Navigator.of(context);
     void openReader() => nav.pushReplacement(
       MaterialPageRoute(
-        builder: (_) => ReaderScreen(mushaf: mushaf, prefs: prefs),
+        builder: (_) => HomeScreen(mushaf: mushaf, prefs: prefs),
       ),
     );
     if (prefs.getBool('onboarded') ?? false) {
@@ -149,7 +150,15 @@ class ReaderScreen extends StatefulWidget {
   final Mushaf mushaf;
   final SharedPreferences prefs;
 
-  const ReaderScreen({super.key, required this.mushaf, required this.prefs});
+  /// What to open on arrival: 'recite', 'surahs', 'test' or 'mistakes'.
+  final String? start;
+
+  const ReaderScreen({
+    super.key,
+    required this.mushaf,
+    required this.prefs,
+    this.start,
+  });
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -192,6 +201,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
       ..repeat = widget.prefs.getInt('repeat') ?? 1
       ..onAyahStart = _onListenAyah
       ..addListener(_onPlayerChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.start == 'recite') _setHiding(true);
+      if (widget.start == 'surahs') _openIndex();
+      if (widget.start == 'test') _openTest();
+      if (widget.start == 'mistakes') _openMistakes();
+    });
   }
 
   /// The reciter starts an ayah: show its page, and in memorize mode reveal
