@@ -132,7 +132,7 @@ class ReciteSession extends ChangeNotifier {
   int _revealedCount = 0;
   Timer? _idle;
 
-  static const _checkEvery = 30; // 3 s of speech without a pause
+  static const _checkEvery = 15; // 1.5 s of speech without a pause
   static const _maxAudio = 25 * sampleRate;
   static const _idleStop = Duration(minutes: 2);
 
