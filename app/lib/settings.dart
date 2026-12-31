@@ -150,16 +150,6 @@ class SettingsScreen extends StatelessWidget {
             subtitle: Text(t.replayIntroSub),
             onTap: () => _replayIntro(context),
           ),
-          ListTile(
-            leading: const Icon(Icons.code),
-            title: Text(t.sourceCode),
-            subtitle: const Text(
-              'Abdelaziz-LAISSAOUI/quran-hifz-warsh',
-              textDirection: TextDirection.ltr,
-            ),
-            trailing: const Icon(Icons.open_in_new, size: 20),
-            onTap: () => _open(repoUrl),
-          ),
           const Divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),

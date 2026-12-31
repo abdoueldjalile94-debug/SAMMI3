@@ -7,6 +7,7 @@ import 'khatma.dart';
 import 'layout.dart';
 import 'main.dart';
 import 'settings.dart';
+import 'update.dart';
 
 const _green = Color(0xFF0F3D2E);
 const _green2 = Color(0xFF1A6048);
@@ -23,6 +24,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) checkForUpdate(context);
+    });
+  }
+
   Future<void> _push(Widget screen) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => screen),
