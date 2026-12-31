@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>اختبار سمع - آيفون</title>
+<meta name="claude:search" content="صفحة اختبار تقني صغيرة لمشروع تطبيق سمع لتسميع القرآن: تتحقق هل يستطيع متصفح الهاتف تحميل نموذج ذكاء اصطناعي صغير (23 ميغابايت) وتشغيله على تسجيل صوتي من الميكروفون بسرعة مقبولة. لا تسجّل التطبيق الكامل ولا صفحات المصحف، بل قياس أداء فقط قبل بناء نسخة ويب كاملة. تشبه صفحة تشخيص أو Benchmark لمتصفح الويب.">
+<link rel="icon" href="data:,🕌">
+<style>
+  :root{--bg:#0B3427;--gold:#D4AF37;--card:#FBF8F0;--fg:#ffffff;color-scheme:light}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#07261c;--card:#13241d;--fg:#f2ede0;color-scheme:dark}}
+  :root[data-theme="dark"]{--bg:#07261c;--card:#13241d;--fg:#f2ede0;color-scheme:dark}
+  html{scroll-padding-top:env(safe-area-inset-top,0px)}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,sans-serif;
+       padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);display:flex;flex-direction:column;align-items:center;text-align:center}
+  h1{color:var(--gold);font-size:22px;margin:30px 0 4px}
+  p{line-height:1.7;font-size:15px;opacity:.9}
+  button{background:var(--gold);color:var(--bg);border:none;border-radius:40px;padding:16px 34px;font-size:18px;font-weight:bold;margin:14px 0;width:100%;max-width:320px}
+  button:disabled{opacity:.5}
+  #log{background:var(--card);color:var(--fg);border-radius:18px;padding:14px 16px;width:100%;max-width:340px;text-align:right;font-size:14px;line-height:2;white-space:pre-wrap;margin-top:10px}
+  .ok{color:#0E6347;font-weight:bold}.bad{color:#B3362D;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>اختبار «سمع» التقني لآيفون</h1>
+<p>هذه ليست نسخة التطبيق، بل اختبار فقط: هل يستطيع هذا الهاتف تحميل نموذج الذكاء الاصطناعي وتشغيله على صوتك؟<br>النتيجة تبقى في هاتفك ولا تُرسل لأي مكان.</p>
+<button id="b1">١. حمّل النموذج (23 ميغابايت)</button>
+<button id="b2" disabled>٢. سجّل 4 ثوانٍ واختبر</button>
+<div id="log">بانتظار الضغط على الزر الأول…</div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js"></script>
+<script>
+const log = (s, cls='') => { const d=document.createElement('div'); if(cls) d.className=cls; d.textContent=s; document.getElementById('log').appendChild(d); };
+const clearLog = () => document.getElementById('log').innerHTML = '';
+let session = null;
+
+document.getElementById('b1').onclick = async () => {
+  clearLog();
+  document.getElementById('b1').disabled = true;
+  const url = 'https://huggingface.co/Hisnlabs/tajweed-v2/resolve/main/onnx/model-int8.onnx';
+  try {
+    log('جارٍ تحميل النموذج…');
+    const t0 = performance.now();
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const buf = await resp.arrayBuffer();
+    log(`اكتمل التحميل: ${(buf.byteLength/1e6).toFixed(1)} ميغابايت في ${((performance.now()-t0)/1000).toFixed(1)} ثانية`);
+    log('جارٍ تجهيز المحرك (ONNX Runtime)…');
+    const t1 = performance.now();
+    session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
+    log(`جُهّز المحرك في ${((performance.now()-t1)/1000).toFixed(1)} ثانية`, 'ok');
+    log('مداخل النموذج: ' + session.inputNames.join(', '));
+    log('مخارج النموذج: ' + session.outputNames.join(', '));
+    document.getElementById('b2').disabled = false;
+  } catch (e) {
+    log('فشل: ' + e.message, 'bad');
+    document.getElementById('b1').disabled = false;
+  }
+};
+
+document.getElementById('b2').onclick = async () => {
+  clearLog();
+  document.getElementById('b2').disabled = true;
+  try {
+    log('اطلب الإذن بالميكروفون إن ظهر…');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount:1, sampleRate:16000 } });
+    const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const chunks = [];
+    proc.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    src.connect(proc); proc.connect(ctx.destination);
+    log('🎙️ تسجيل الآن… اقرأ أي آية لمدة 4 ثوانٍ');
+    await new Promise(r => setTimeout(r, 4000));
+    proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
+    const total = chunks.reduce((a,c)=>a+c.length,0);
+    const audio = new Float32Array(total);
+    let off=0; for (const c of chunks){ audio.set(c, off); off+=c.length; }
+    log(`سُجِّل ${(audio.length/16000).toFixed(1)} ثانية صوت`);
+
+    log('جارٍ تشغيل النموذج على الصوت…');
+    const t0 = performance.now();
+    const feeds = {};
+    feeds[session.inputNames[0]] = new ort.Tensor('float32', audio, [1, audio.length]);
+    const out = await session.run(feeds);
+    const ms = performance.now() - t0;
+    log(`انتهى التحليل في ${ms.toFixed(0)} ملي ثانية`, ms < 2000 ? 'ok' : 'bad');
+    log(ms < 2000
+      ? '✅ سريع بما يكفي لتسميع مباشر'
+      : '⚠️ بطيء نسبيا، قد يشعر المستخدم بالتأخر');
+  } catch (e) {
+    log('فشل: ' + e.message, 'bad');
+  }
+  document.getElementById('b2').disabled = false;
+};
+</script>
+</body>
+</html>
