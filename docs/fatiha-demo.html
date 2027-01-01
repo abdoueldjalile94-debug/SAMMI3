@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سمع - تجربة الفاتحة</title>
+<meta name="claude:search" content="نموذج ويب مصغر لتطبيق سمع: تسميع سورة الفاتحة كاملة على الهاتف عبر المتصفح، تُخفى كل آية ثم تنكشف عند قراءتها بشكل صحيح بواسطة نموذج ذكاء اصطناعي محلي، تجربة لبناء نسخة iPhone/PWA من التطبيق.">
+<link rel="icon" href="data:,🕌">
+<style>
+ :root{--bg:#0B3427;--gold:#D4AF37;--card:#FBF8F0;--fg:#fff;color-scheme:light}
+ @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#07261c;--card:#13241d;--fg:#f2ede0;color-scheme:dark}}
+ *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+ body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,sans-serif;
+   padding:env(safe-area-inset-top) 18px calc(env(safe-area-inset-bottom) + 90px);text-align:center}
+ h1{color:var(--gold);font-size:19px;margin:22px 0 2px}
+ p{line-height:1.7;font-size:13px;opacity:.85}
+ .page{background:var(--card);color:#0E2F24;border-radius:22px;padding:26px 16px;margin-top:14px;font-size:27px;line-height:2.6;direction:rtl}
+ .ayah{display:block;margin:10px 0;border-radius:12px;padding:6px 10px;transition:background .3s,color .3s}
+ .ayah.hidden{background:#0E2F24;color:#0E2F2400}
+ .ayah.ok{background:#e9f7ee}
+ .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);padding:14px 18px calc(env(safe-area-inset-bottom) + 14px);
+   display:flex;gap:10px;align-items:center;box-shadow:0 -6px 20px #00000030}
+ button{background:var(--gold);color:var(--bg);border:none;border-radius:40px;padding:14px 20px;font-size:15px;font-weight:bold;flex:1}
+ button:disabled{opacity:.5}
+ #status{font-size:13px;color:var(--gold);min-height:18px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>تجربة «سمع» - سورة الفاتحة</h1>
+<p>اضغط «ابدأ التسميع» ثم اقرأ الفاتحة آية آية؛ كل آية تنكشف عند قراءتها. <b>نموذج تجريبي مبسط</b>، ليس التطبيق الكامل.</p>
+<div class="page" id="page"></div>
+<div id="status">اضغط «حمّل النموذج» أولا</div>
+<div class="bar">
+ <button id="b1">١. حمّل النموذج</button>
+ <button id="b2" disabled>٢. ابدأ التسميع</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script>
+const SYMBOLS=["ء", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي", "ا", "ۦ", "ۥ", "َ", "ُ", "ِ", "۪", "ـ", "ٲ", "ڇ", "ں", "۾", "ۜ", "ؙ"];
+const FATIHA=[[1, 1, ["بِسْمِ", "اِ۬للَّهِ", "اِ۬لرَّحْمَٰنِ", "اِ۬لرَّحِيمِ"], "بِسمِللَااهِررَحمَاانِررَحِۦۦۦۦم", [[0, 5], [5, 12], [12, 22], [22, 32]]], [1, 2, ["اِ۬لْحَمْدُ", "لِلهِ", "رَبِّ", "اِ۬لْعَٰلَمِينَ"], "ءَلحَمدُلِللَااهِرَببِلعَاالَمِۦۦۦۦن", [[0, 8], [8, 17], [17, 22], [22, 36]]], [1, 3, ["اَ۬لرَّحْمَٰنِ", "اِ۬لرَّحِيمِ"], "ءَررَحمَاانِررَحِۦۦۦۦم", [[0, 12], [12, 22]]], [1, 4, ["مَلِكِ", "يَوْمِ", "اِ۬لدِّينِۖ"], "مَلِكِيَومِددِۦۦۦۦن", [[0, 6], [6, 11], [11, 19]]], [1, 5, ["إِيَّاكَ", "نَعْبُدُ", "وَإِيَّاكَ", "نَسْتَعِينُۖ"], "ءِييَااكَنَعبُدُوَءِييَااكَنَستَعِۦۦۦۦن", [[0, 9], [9, 16], [16, 27], [27, 39]]], [1, 6, ["اُ۪هْدِنَا", "اَ۬لصِّرَٰطَ", "اَ۬لْمُسْتَقِيمَ"], "ءِهدِنَصصِرَااطَلمُستَقِۦۦۦۦم", [[0, 7], [7, 16], [16, 29]]], [1, 7, ["صِرَٰطَ", "اَ۬لذِينَ", "أَنْعَمْتَ", "عَلَيْهِمْ", "غَيْرِ", "اِ۬لْمَغْضُوبِ", "عَلَيْهِمْ", "وَلَا", "اَ۬لضَّآلِّينَۖ"], "صِرَااطَللَذِۦۦنَءَنعَمتَعَلَيهِمغَيرِلمَغضُۥۥبِعَلَيهِموَلَضضَااااااللِۦۦۦۦن", [[0, 8], [8, 17], [17, 25], [25, 33], [33, 38], [38, 48], [48, 56], [56, 60], [60, 77]]]]; // [surah, ayah, words[], script, spans[]]
+const pageEl=document.getElementById('page');
+FATIHA.forEach((a,i)=>{
+ const sp=document.createElement('span');
+ sp.className='ayah hidden'; sp.id='a'+i;
+ sp.textContent=a[2].join(' ');
+ pageEl.appendChild(sp); pageEl.appendChild(document.createElement('br'));
+});
+const setStatus=(s,c='')=>{const el=document.getElementById('status');el.style.color=c||'var(--gold)';el.textContent=s;};
+
+// ---- Whisper 80-bin log-mel (ported from lib/recite/mel.dart) ----
+const SR=16000,N_FFT=400,HOP=160,N_MELS=80,N_BINS=N_FFT/2+1;
+const HANN=new Float64Array(N_FFT);for(let i=0;i<N_FFT;i++)HANN[i]=0.5-0.5*Math.cos(2*Math.PI*i/N_FFT);
+function melFilters(){const minMel=0,maxMel=45.245640471924965,fSp=200/3,minLogHz=1000,minLogMel=minLogHz/fSp,logStep=Math.log(6.4)/27;
+ const freqs=new Float64Array(N_MELS+2);for(let i=0;i<N_MELS+2;i++){const mel=minMel+(maxMel-minMel)*i/(N_MELS+1);freqs[i]=mel>=minLogMel?minLogHz*Math.exp(logStep*(mel-minLogMel)):fSp*mel;}
+ const w=new Float64Array(N_MELS*N_BINS);for(let m=0;m<N_MELS;m++){const en=2/(freqs[m+2]-freqs[m]);for(let k=0;k<N_BINS;k++){const f=k*SR/N_FFT,lo=(f-freqs[m])/(freqs[m+1]-freqs[m]),hi=(freqs[m+2]-f)/(freqs[m+2]-freqs[m+1]);w[m*N_BINS+k]=Math.max(0,Math.min(lo,hi))*en;}}return w;}
+const MEL_FILTERS=melFilters();
+function frameSpectrum(frame){const re=new Float64Array(N_BINS),im=new Float64Array(N_BINS);
+ for(let k=0;k<N_BINS;k++){let sr=0,si=0;const w=-2*Math.PI*k/N_FFT;for(let n=0;n<N_FFT;n++){const a=w*n,s=frame[n];sr+=s*Math.cos(a);si+=s*Math.sin(a);}re[k]=sr;im[k]=si;}
+ const mag=new Float64Array(N_BINS);for(let k=0;k<N_BINS;k++)mag[k]=re[k]*re[k]+im[k]*im[k];return mag;}
+function logMel(audio){const n=audio.length,pad=N_FFT/2;const at=i=>{let j=i-pad;if(j<0)j=-j;if(j>=n)j=2*(n-1)-j;return audio[j];};
+ const frames=Math.floor(n/HOP);const mel=new Float64Array(N_MELS*frames);let maxV=-Infinity;
+ for(let t=0;t<frames;t++){const start=t*HOP;const win=new Float64Array(N_FFT);for(let i=0;i<N_FFT;i++)win[i]=at(start+i)*HANN[i];
+  const power=frameSpectrum(win);
+  for(let m=0;m<N_MELS;m++){let s=0;for(let k=0;k<N_BINS;k++)s+=MEL_FILTERS[m*N_BINS+k]*power[k];const v=Math.log10(Math.max(s,1e-10));mel[m*frames+t]=v;if(v>maxV)maxV=v;}}
+ const floor=maxV-8;for(let i=0;i<mel.length;i++)mel[i]=(Math.max(mel[i],floor)+4)/4;
+ return {data:Float32Array.from(mel),frames};}
+function ctcDecode(logits,frames,classes){let prev=0;const out=[];
+ for(let t=0;t<frames;t++){let best=0,bv=logits[t*classes];for(let c=1;c<classes;c++){const v=logits[t*classes+c];if(v>bv){bv=v;best=c;}}
+  if(best!==prev&&best!==0)out.push(SYMBOLS[best-1]);prev=best;}
+ return out.join('');}
+function editDistance(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);
+ for(let j=0;j<=n;j++)d[0][j]=j;
+ for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=a[i-1]===b[j-1]?d[i-1][j-1]:1+Math.min(d[i-1][j],d[i][j-1],d[i-1][j-1]);
+ return d[m][n];}
+
+let session=null, stream=null, ctx=null, proc=null, chunks=[], running=false, revealed=new Set();
+
+document.getElementById('b1').onclick=async()=>{
+ document.getElementById('b1').disabled=true;
+ try{
+  setStatus('جارٍ تحميل النموذج (83 ميغابايت)…');
+  const resp=await fetch('https://huggingface.co/Hisnlabs/tajweed-v2/resolve/main/onnx/model-fp32.onnx');
+  if(!resp.ok)throw new Error('HTTP '+resp.status);
+  const buf=await resp.arrayBuffer();
+  session=await ort.InferenceSession.create(buf,{executionProviders:['wasm']});
+  setStatus('النموذج جاهز ✅ اضغط «ابدأ التسميع»','#8fe3b4');
+  document.getElementById('b2').disabled=false;
+ }catch(e){setStatus('فشل: '+e.message,'#ff9b90');document.getElementById('b1').disabled=false;}
+};
+
+async function analyze(){
+ if(chunks.length===0)return;
+ const total=chunks.reduce((a,c)=>a+c.length,0);const audio=new Float32Array(total);
+ let off=0;for(const c of chunks){audio.set(c,off);off+=c.length;} chunks=[];
+ if(audio.length < SR*0.8) return; // too short to be a real ayah
+ const lead=Math.floor(SR*4/10);const padded=new Float32Array(audio.length+2*lead);padded.set(audio,lead);
+ const {data,frames}=logMel(padded);
+ const keep=Math.min(3000,Math.floor(frames/2)*2); if(keep<10)return;
+ const mel=data.subarray(0,80*keep);
+ const feeds={mel:new ort.Tensor('float32',mel,[1,80,keep]),riwaya:new ort.Tensor('int64',BigInt64Array.from([1n]),[1])};
+ const out=await session.run(feeds);
+ const key=session.outputNames[0];const logits=out[key].data;const classes=logits.length/keep;
+ const heard=ctcDecode(logits,keep,classes);
+ // which of the remaining (not-yet-revealed) ayahs does this match best?
+ let bestI=-1,bestScore=Infinity;
+ FATIHA.forEach((a,i)=>{
+  if(revealed.has(i))return;
+  const expected=a[3];
+  const d=editDistance(expected,heard.length>expected.length?heard.slice(0,expected.length+4):heard);
+  const score=d/Math.max(1,expected.length);
+  if(score<bestScore){bestScore=score;bestI=i;}
+ });
+ if(bestI>=0 && bestScore<0.6){
+  revealed.add(bestI);
+  const el=document.getElementById('a'+bestI);
+  el.classList.remove('hidden'); el.classList.add('ok');
+  setStatus('✅ كُشفت آية رقم '+(bestI+1),'#8fe3b4');
+  if(revealed.size===FATIHA.length){setStatus('أتممت الفاتحة، تقبل الله 🤲','#F1D57E'); stopAll();}
+ } else {
+  setStatus('لم تُميَّز… تابع القراءة');
+ }
+}
+
+function stopAll(){
+ running=false;
+ if(proc){proc.disconnect();}
+ if(ctx){ctx.close();}
+ if(stream){stream.getTracks().forEach(t=>t.stop());}
+ document.getElementById('b2').textContent='٢. ابدأ التسميع';
+}
+
+document.getElementById('b2').onclick=async()=>{
+ if(running){stopAll();return;}
+ running=true; chunks=[];
+ document.getElementById('b2').textContent='⏹ إيقاف';
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,sampleRate:16000}});
+  ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000});
+  const src=ctx.createMediaStreamSource(stream); proc=ctx.createScriptProcessor(4096,1,1);
+  let sinceCheck=0, busy=false;
+  proc.onaudioprocess=e=>{
+   chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+   sinceCheck+=e.inputBuffer.length;
+   if(sinceCheck>SR*2.2 && !busy){ // check roughly every ~2.2s of continuous speech
+    sinceCheck=0; busy=true;
+    analyze().finally(()=>{busy=false;});
+   }
+  };
+  src.connect(proc); proc.connect(ctx.destination);
+  setStatus('🎙️ استمع إليك… اقرأ آية آية');
+ }catch(e){setStatus('فشل: '+e.message,'#ff9b90'); stopAll();}
+};
+</script>
+</body>
+</html>
