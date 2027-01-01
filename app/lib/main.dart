@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home.dart';
+import 'ward.dart';
 import 'i18n.dart';
 import 'khatma.dart';
 import 'layout.dart';
@@ -21,6 +22,7 @@ import 'settings.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+  await initWardNotifications();
   await loadNightMode();
   appLanguage.value = prefs.getString('lang') ?? 'ar';
   appLanguage.addListener(() => prefs.setString('lang', appLanguage.value));

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'khatma.dart';
+import 'ward.dart';
 import 'layout.dart';
 import 'main.dart';
 import 'settings.dart';
@@ -194,6 +195,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         'سجل الأخطاء',
                         'راجع مواضع ضعفك',
                         () => _reader('mistakes'),
+                      ),
+                      _card(
+                        Icons.today,
+                        'الورد اليومي',
+                        'حدد ورد الحفظ أو القراءة',
+                        () => _push(WardScreen(prefs: widget.prefs)),
                       ),
                     ],
                   ),

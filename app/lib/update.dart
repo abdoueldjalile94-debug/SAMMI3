@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Change this to the tag of the release being built.
-const appRelease = 'v1.9';
+const appRelease = 'v2.0';
 
 const _latest =
     'https://github.com/abdoueldjalile94-debug/SAMMI3/releases/latest';

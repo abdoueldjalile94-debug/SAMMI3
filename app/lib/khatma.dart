@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'layout.dart';
 import 'night.dart';
+import 'ward.dart';
 
 const _done = 'khatmaDone'; // pages finished in this khatma
 const _count = 'khatmaCount'; // khatmas finished
@@ -176,6 +177,7 @@ class _KhatmaReaderState extends State<_KhatmaReader> {
   Future<void> _finishPage() async {
     final read = widget.prefs.getInt(_done) ?? 0;
     if (_page + 1 > read) await widget.prefs.setInt(_done, _page + 1);
+    await recordWardPage(widget.prefs); // counts toward today's ward too
     if (!mounted) return;
     if (_page + 1 == widget.mushaf.pages.length) {
       Navigator.of(context).pop();
