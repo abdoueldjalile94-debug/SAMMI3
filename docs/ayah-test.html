@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>اختبار آية حقيقية - سمع</title>
+<meta name="claude:search" content="اختبار تقني مصغر لمشروع سمع: يسمّع آية واحدة حقيقية (الفاتحة، الآية الأولى) على هاتف عبر المتصفح، ويقارن ما يسمعه نموذج الذكاء الاصطناعي بالنص الصحيح كلمة بكلمة. خطوة تالية بعد اختبار تحميل النموذج.">
+<link rel="icon" href="data:,🕌">
+<style>
+ :root{--bg:#0B3427;--gold:#D4AF37;--card:#FBF8F0;--fg:#fff;color-scheme:light}
+ @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#07261c;--card:#13241d;--fg:#f2ede0;color-scheme:dark}}
+ *{box-sizing:border-box}body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,sans-serif;
+   padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);text-align:center}
+ h1{color:var(--gold);font-size:20px;margin:26px 0 4px}
+ p{line-height:1.7;font-size:14px;opacity:.9}
+ .ayah{font-size:30px;line-height:2.3;margin:18px 0;direction:rtl}
+ .w{padding:2px 6px;border-radius:8px;margin:0 2px}
+ .w.pending{background:#00000022}.w.ok{background:#1b7a4a55;color:#bdf0d2}.w.bad{background:#b3362d55;color:#ffd0cb}
+ button{background:var(--gold);color:var(--bg);border:none;border-radius:40px;padding:15px 30px;font-size:17px;font-weight:bold;width:100%;max-width:320px;margin:8px 0}
+ button:disabled{opacity:.5}
+ #log{background:var(--card);color:var(--fg);border-radius:16px;padding:12px 14px;max-width:340px;margin:12px auto 0;text-align:right;font-size:13px;line-height:1.9;white-space:pre-wrap}
+ .ok{color:#0E6347;font-weight:bold}.bad{color:#B3362D;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>اختبار آية حقيقية</h1>
+<p>سورة الفاتحة، الآية الأولى. اقرأها بصوت عادٍ وشاهد هل يكتشفها النموذج كلمة بكلمة.<br><b>مقارنة مبسطة للاختبار فقط</b>، وليست الخوارزمية الكاملة.</p>
+<div class="ayah" id="ayah"></div>
+<button id="b1">١. حمّل النموذج (83 ميغابايت)</button>
+<button id="b2" disabled>٢. سجّل واقرأ الآية</button>
+<div id="log"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script>
+const log=(s,c='')=>{const d=document.createElement('div');if(c)d.className=c;d.textContent=s;document.getElementById('log').appendChild(d);};
+const clearLog=()=>document.getElementById('log').innerHTML='';
+let session=null;
+
+// ---- symbols + reference for Al-Fatiha 1 (from assets/reference-warsh.json) ----
+const SYMBOLS=['ء','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي','ا','ۦ','ۥ','َ','ُ','ِ','۪','ـ','ٲ','ڇ','ں','۾','ۜ','ؙ'];
+const WORDS=['بِسْمِ','اِ۬للَّهِ','اِ۬لرَّحْمَٰنِ','اِ۬لرَّحِيمِ'];
+const SCRIPT='بِسمِللَااهِررَحمَاانِررَحِۦۦۦۦم';
+const SPANS=[[0,5],[5,12],[12,22],[22,32]];
+document.getElementById('ayah').innerHTML=WORDS.map((w,i)=>`<span class="w pending" id="w${i}">${w}</span>`).join(' ');
+
+// ---- Whisper 80-bin log-mel (ported from lib/recite/mel.dart) ----
+const SR=16000,N_FFT=400,HOP=160,N_MELS=80,N_BINS=N_FFT/2+1;
+const HANN=new Float64Array(N_FFT);for(let i=0;i<N_FFT;i++)HANN[i]=0.5-0.5*Math.cos(2*Math.PI*i/N_FFT);
+function melFilters(){const minMel=0,maxMel=45.245640471924965,fSp=200/3,minLogHz=1000,minLogMel=minLogHz/fSp,logStep=Math.log(6.4)/27;
+ const freqs=new Float64Array(N_MELS+2);for(let i=0;i<N_MELS+2;i++){const mel=minMel+(maxMel-minMel)*i/(N_MELS+1);freqs[i]=mel>=minLogMel?minLogHz*Math.exp(logStep*(mel-minLogMel)):fSp*mel;}
+ const w=new Float64Array(N_MELS*N_BINS);for(let m=0;m<N_MELS;m++){const en=2/(freqs[m+2]-freqs[m]);for(let k=0;k<N_BINS;k++){const f=k*SR/N_FFT,lo=(f-freqs[m])/(freqs[m+1]-freqs[m]),hi=(freqs[m+2]-f)/(freqs[m+2]-freqs[m+1]);w[m*N_BINS+k]=Math.max(0,Math.min(lo,hi))*en;}}return w;}
+const MEL_FILTERS=melFilters();
+function frameSpectrum(frame){const re=new Float64Array(N_BINS),im=new Float64Array(N_BINS);
+ for(let k=0;k<N_BINS;k++){let sr=0,si=0;const w=-2*Math.PI*k/N_FFT;for(let n=0;n<N_FFT;n++){const a=w*n,s=frame[n];sr+=s*Math.cos(a);si+=s*Math.sin(a);}re[k]=sr;im[k]=si;}
+ const mag=new Float64Array(N_BINS);for(let k=0;k<N_BINS;k++)mag[k]=re[k]*re[k]+im[k]*im[k];return mag;}
+function logMel(audio){const n=audio.length,pad=N_FFT/2;const at=i=>{let j=i-pad;if(j<0)j=-j;if(j>=n)j=2*(n-1)-j;return audio[j];};
+ const frames=Math.floor(n/HOP);const mel=new Float64Array(N_MELS*frames);let maxV=-Infinity;
+ for(let t=0;t<frames;t++){const start=t*HOP;const win=new Float64Array(N_FFT);for(let i=0;i<N_FFT;i++)win[i]=at(start+i)*HANN[i];
+  const power=frameSpectrum(win);
+  for(let m=0;m<N_MELS;m++){let s=0;for(let k=0;k<N_BINS;k++)s+=MEL_FILTERS[m*N_BINS+k]*power[k];const v=Math.log10(Math.max(s,1e-10));mel[m*frames+t]=v;if(v>maxV)maxV=v;}}
+ const floor=maxV-8;for(let i=0;i<mel.length;i++)mel[i]=(Math.max(mel[i],floor)+4)/4;
+ return {data:Float32Array.from(mel),frames};}
+
+// ---- CTC best-path decode (ported from lib/recite/model.dart ctcDecode) ----
+function ctcDecode(logits,frames,classes){let prev=0;const out=[];
+ for(let t=0;t<frames;t++){let best=0,bv=logits[t*classes];for(let c=1;c<classes;c++){const v=logits[t*classes+c];if(v>bv){bv=v;best=c;}}
+  if(best!==prev&&best!==0)out.push(SYMBOLS[best-1]);prev=best;}
+ return out.join('');}
+
+// crude edit distance, for the simplified per-word check
+function editDistance(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);
+ for(let j=0;j<=n;j++)d[0][j]=j;
+ for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=a[i-1]===b[j-1]?d[i-1][j-1]:1+Math.min(d[i-1][j],d[i][j-1],d[i-1][j-1]);
+ return d[m][n];}
+
+document.getElementById('b1').onclick=async()=>{
+ clearLog();document.getElementById('b1').disabled=true;
+ try{
+  log('جارٍ تحميل النموذج…');
+  const resp=await fetch('https://huggingface.co/Hisnlabs/tajweed-v2/resolve/main/onnx/model-fp32.onnx');
+  if(!resp.ok)throw new Error('HTTP '+resp.status);
+  const buf=await resp.arrayBuffer();
+  log('اكتمل التحميل: '+(buf.byteLength/1e6).toFixed(1)+' ميغابايت','ok');
+  session=await ort.InferenceSession.create(buf,{executionProviders:['wasm']});
+  log('النموذج جاهز ✅','ok');
+  document.getElementById('b2').disabled=false;
+ }catch(e){log('فشل: '+e.message,'bad');document.getElementById('b1').disabled=false;}
+};
+
+document.getElementById('b2').onclick=async()=>{
+ clearLog();document.getElementById('b2').disabled=true;
+ for(let i=0;i<WORDS.length;i++)document.getElementById('w'+i).className='w pending';
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,sampleRate:16000}});
+  const ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000});
+  const src=ctx.createMediaStreamSource(stream);const proc=ctx.createScriptProcessor(4096,1,1);const chunks=[];
+  proc.onaudioprocess=e=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  src.connect(proc);proc.connect(ctx.destination);
+  log('🎙️ اقرأ الآية الآن… (6 ثوانٍ)');
+  await new Promise(r=>setTimeout(r,6000));
+  proc.disconnect();src.disconnect();stream.getTracks().forEach(t=>t.stop());
+  const total=chunks.reduce((a,c)=>a+c.length,0);const audio=new Float32Array(total);
+  let off=0;for(const c of chunks){audio.set(c,off);off+=c.length;}
+  log('سُجِّل '+(audio.length/SR).toFixed(1)+' ثانية');
+
+  const lead=Math.floor(SR*4/10);const padded=new Float32Array(audio.length+2*lead);padded.set(audio,lead);
+  log('جارٍ التحليل…');
+  const t0=performance.now();
+  const {data,frames}=logMel(padded);
+  const keep=Math.min(3000,Math.floor(frames/2)*2);
+  const mel=data.subarray(0,80*keep);
+  const feeds={mel:new ort.Tensor('float32',mel,[1,80,keep]),riwaya:new ort.Tensor('int64',BigInt64Array.from([1n]),[1])};
+  const out=await session.run(feeds);
+  const key=session.outputNames[0];const logits=out[key].data;const classes=logits.length/keep;
+  const heard=ctcDecode(logits,keep,classes);
+  const ms=performance.now()-t0;
+  log('انتهى في '+ms.toFixed(0)+' مل ث','ok');
+  log('ما سمعه النموذج: '+heard);
+
+  for(let i=0;i<WORDS.length;i++){
+   const [s,e]=SPANS[i];const expected=SCRIPT.slice(s,e);
+   let best=Infinity;
+   for(let o=-3;o<=3;o++){const a=Math.max(0,s+o),b=Math.min(heard.length,e+o);if(b>a)best=Math.min(best,editDistance(expected,heard.slice(a,b)));}
+   document.getElementById('w'+i).className='w '+(best<=Math.max(1,Math.floor(expected.length*0.3))?'ok':'bad');
+  }
+  log('✅ أخضر = صحيحة، 🔴 أحمر = لم تُكتشف أو فيها خطأ');
+ }catch(e){log('فشل: '+e.message,'bad');}
+ document.getElementById('b2').disabled=false;
+};
+</script>
+</body>
+</html>
