@@ -25,20 +25,93 @@
 <body>
 <h1>اختبار «سمع» التقني لآيفون</h1>
 <p>هذه ليست نسخة التطبيق، بل اختبار فقط: هل يستطيع هذا الهاتف تحميل نموذج الذكاء الاصطناعي وتشغيله على صوتك؟<br>النتيجة تبقى في هاتفك ولا تُرسل لأي مكان.</p>
-<button id="b1">١. حمّل النموذج (23 ميغابايت)</button>
+<button id="b1">١. حمّل النموذج (83 ميغابايت)</button>
 <button id="b2" disabled>٢. سجّل 4 ثوانٍ واختبر</button>
 <div id="log">بانتظار الضغط على الزر الأول…</div>
 
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
 <script>
 const log = (s, cls='') => { const d=document.createElement('div'); if(cls) d.className=cls; d.textContent=s; document.getElementById('log').appendChild(d); };
 const clearLog = () => document.getElementById('log').innerHTML = '';
 let session = null;
 
+// ---- Whisper 80-bin log-mel, ported from the app's lib/recite/mel.dart ----
+const SR = 16000, N_FFT = 400, HOP = 160, N_MELS = 80, N_BINS = N_FFT/2 + 1;
+const HANN = new Float64Array(N_FFT);
+for (let i = 0; i < N_FFT; i++) HANN[i] = 0.5 - 0.5 * Math.cos(2*Math.PI*i/N_FFT);
+
+function melFilters() {
+  const minMel = 0.0, maxMel = 45.245640471924965;
+  const fSp = 200.0/3, minLogHz = 1000.0, minLogMel = minLogHz/fSp;
+  const logStep = Math.log(6.4) / 27.0;
+  const freqs = new Float64Array(N_MELS + 2);
+  for (let i = 0; i < N_MELS + 2; i++) {
+    const mel = minMel + (maxMel - minMel) * i / (N_MELS + 1);
+    freqs[i] = mel >= minLogMel ? minLogHz * Math.exp(logStep*(mel-minLogMel)) : fSp*mel;
+  }
+  const w = new Float64Array(N_MELS * N_BINS);
+  for (let m = 0; m < N_MELS; m++) {
+    const enorm = 2.0 / (freqs[m+2] - freqs[m]);
+    for (let k = 0; k < N_BINS; k++) {
+      const f = k * SR / N_FFT;
+      const lower = (f - freqs[m]) / (freqs[m+1] - freqs[m]);
+      const upper = (freqs[m+2] - f) / (freqs[m+2] - freqs[m+1]);
+      w[m*N_BINS + k] = Math.max(0, Math.min(lower, upper)) * enorm;
+    }
+  }
+  return w;
+}
+const MEL_FILTERS = melFilters();
+
+// naive O(n^2) DFT magnitude per frame — fine for a few seconds of audio
+function frameSpectrum(frame) {
+  const re = new Float64Array(N_BINS), im = new Float64Array(N_BINS);
+  for (let k = 0; k < N_BINS; k++) {
+    let sr = 0, si = 0;
+    const w = -2*Math.PI*k/N_FFT;
+    for (let n = 0; n < N_FFT; n++) {
+      const a = w*n, s = frame[n];
+      sr += s*Math.cos(a); si += s*Math.sin(a);
+    }
+    re[k]=sr; im[k]=si;
+  }
+  const mag = new Float64Array(N_BINS);
+  for (let k = 0; k < N_BINS; k++) mag[k] = re[k]*re[k] + im[k]*im[k];
+  return mag;
+}
+
+function logMel(audio) {
+  const n = audio.length, pad = N_FFT/2;
+  const at = i => { let j = i - pad; if (j<0) j=-j; if (j>=n) j = 2*(n-1)-j; return audio[j]; };
+  const frames = Math.floor(n / HOP);
+  const melSpec = new Float64Array(N_MELS * frames);
+  let maxV = -Infinity;
+  for (let t = 0; t < frames; t++) {
+    const start = t*HOP;
+    const windowed = new Float64Array(N_FFT);
+    for (let i = 0; i < N_FFT; i++) windowed[i] = at(start + i) * HANN[i];
+    const power = frameSpectrum(windowed);
+    for (let m = 0; m < N_MELS; m++) {
+      let s = 0;
+      for (let k = 0; k < N_BINS; k++) s += MEL_FILTERS[m*N_BINS+k] * power[k];
+      const v = Math.log10(Math.max(s, 1e-10));
+      melSpec[m*frames + t] = v;
+      if (v > maxV) maxV = v;
+    }
+  }
+  const floor = maxV - 8;
+  for (let i = 0; i < melSpec.length; i++) {
+    const c = Math.max(melSpec[i], floor);
+    melSpec[i] = (c + 4) / 4;
+  }
+  return { data: Float32Array.from(melSpec), frames };
+}
+// ---- end port ----
+
 document.getElementById('b1').onclick = async () => {
   clearLog();
   document.getElementById('b1').disabled = true;
-  const url = 'https://huggingface.co/Hisnlabs/tajweed-v2/resolve/main/onnx/model-int8.onnx';
+  const url = 'https://huggingface.co/Hisnlabs/tajweed-v2/resolve/main/onnx/model-fp32.onnx';
   try {
     log('جارٍ تحميل النموذج…');
     const t0 = performance.now();
@@ -79,10 +152,19 @@ document.getElementById('b2').onclick = async () => {
     let off=0; for (const c of chunks){ audio.set(c, off); off+=c.length; }
     log(`سُجِّل ${(audio.length/16000).toFixed(1)} ثانية صوت`);
 
-    log('جارٍ تشغيل النموذج على الصوت…');
+    log('جارٍ حساب الطيف الصوتي (log-mel)…');
+    const lead = Math.floor(SR * 4 / 10); // 0.4s silence padding, as in model.dart
+    const padded = new Float32Array(audio.length + 2*lead);
+    padded.set(audio, lead);
     const t0 = performance.now();
+    const { data, frames } = logMel(padded);
+    const keepFrames = Math.min(3000, Math.floor(frames/2)*2);
+    const mel = data.subarray(0, 80*keepFrames); // drop any odd trailing frame
+
+    log('جارٍ تشغيل النموذج…');
     const feeds = {};
-    feeds[session.inputNames[0]] = new ort.Tensor('float32', audio, [1, audio.length]);
+    feeds['mel'] = new ort.Tensor('float32', mel, [1, 80, keepFrames]);
+    feeds['riwaya'] = new ort.Tensor('int64', BigInt64Array.from([1n]), [1]); // 1 = Warsh
     const out = await session.run(feeds);
     const ms = performance.now() - t0;
     log(`انتهى التحليل في ${ms.toFixed(0)} ملي ثانية`, ms < 2000 ? 'ok' : 'bad');
